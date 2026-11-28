@@ -1,0 +1,89 @@
+/* Celulares: los diálogos se abren desde abajo */
+@media (max-width: 599px) {
+  .modal {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .modal--sm {
+    width: 100%;
+  }
+}
+
+/* Celulares angostos: los chips de la bienvenida caben en una sola fila */
+@media (max-width: 420px) {
+  .welcome__chips {
+    gap: 6px;
+  }
+
+  .welcome__chips li {
+    gap: 4px;
+    padding: 6px 10px 6px 8px;
+    font-size: 13px;
+  }
+
+  .welcome__chips svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (min-width: 600px) {
+  .auth__card {
+    padding: 32px 32px 36px;
+  }
+
+  .page {
+    padding-top: 24px;
+  }
+
+  .post__text {
+    font-size: 16px;
+  }
+}
+
+/* Escritorio: bienvenida en dos columnas */
+@media (min-width: 900px) {
+  .welcome {
+    flex-direction: row;
+    gap: 72px;
+    text-align: left;
+  }
+
+.welcome__mark {
+    width: 340px;
+  }
+
+  .welcome__wordmark {
+    width: 400px;
+  }
+
+  .welcome__copy {
+    align-items: flex-start;
+    max-width: 460px;
+}
+
+  .welcome__title {  
+    max-width: none;
+    font-size: 54px;
+  }
+
+  .welcome__tagline {
+    font-size: 22px;
+  }
+  
+  .welcome__chips {
+    justify-content: flex-start;
+  }
+
+  .welcome__cta {
+    flex-direction: row;
+    width: auto;
+  }
+
+  .welcome__cta .btn {
+    min-width: 170px;
+  }
+}

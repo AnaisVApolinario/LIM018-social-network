@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Perfiles: cualquiera con sesión puede leerlos; solo el dueño puede crear/editar el suyo.
+    match /usuarios/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'photo', 'bio'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40
+        && (!('bio' in request.resource.data) || request.resource.data.bio.size() <= 160)
+        && (!('photo' in request.resource.data)
+            || request.resource.data.photo == null
+            || (request.resource.data.photo is string && request.resource.data.photo.size() < 200000));
+      allow delete: if false;
+    }
+
+    // Publicaciones
+    match /post/{postId} {
+      allow read: if request.auth != null;
+
+      // Solo se puede crear una publicación a nombre propio y con "likes" vacío
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 500
+        && request.resource.data.likes.size() == 0
+        && (!('image' in request.resource.data)
+            || (request.resource.data.image is string && request.resource.data.image.size() < 900000));
+
+      allow update: if request.auth != null && (
+        // 1) La autora/autor edita su propia publicación (sin cambiar de dueño)
+        (resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.content.size() <= 500
+          && (!('image' in request.resource.data)
+              || (request.resource.data.image is string && request.resource.data.image.size() < 900000)))
+        ||
+        // 2) Cualquier persona con sesión puede dar o quitar SU propio "me gusta" y nada más
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+          && request.resource.data.likes.toSet().difference(resource.data.likes.toSet())
+               .hasOnly([request.auth.uid])
+          && resource.data.likes.toSet().difference(request.resource.data.likes.toSet())
+               .hasOnly([request.auth.uid]))
+      );
+
+      // Solo la autora/autor borra su publicación
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+  }
+}
