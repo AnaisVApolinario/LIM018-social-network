@@ -1,174 +1,139 @@
-import {
-  getPosts,
-  getPost,
-  createPost,
-  onGetPosts,
-  updatePost,
-  serverTime,
-} from '../firebaseconfig/post.js';
-import { dateTime } from './fechaPost.js';
+import { createPost, serverTime, getUsers } from '../firebaseconfig/post.js';
 import { getCurrentUser } from '../firebaseconfig/auth.js';
-import { userInfoView } from '../lib/index.js';
-import { btnModales, limpiarInputs, limpiarLabels } from './utils.js';
+import { icons } from '../lib/icons.js';
+import {
+  safeImageSrc,
+  showToast,
+  setLoading,
+  openDialog,
+  closeDialog,
+  closeOnBackdrop,
+} from './utils.js';
+import { topBar, bottomNav } from './nav.js';
+import { imagePickerHTML, createImagePicker } from './imagePicker.js';
+import { mountFeed, MAX_POST_LENGTH } from './postFeed.js';
 
 export const homeView = () => {
-  const home = /* Html */`
-  <section class="inicio">
-  <header class="header">
-    <img class="logo-top" src="imagenes/titulo.png" class="logo hidden" alt="perro y gato abrazadose">
-    <span id="agregar" class="btn-img"><p>Crear</p><img src="imagenes/agregar.png"></span>
-  </header> 
-  <section class="secc-perfilName"> 
-    <div id="perfilPerson"> 
-      <img src="imagenes/usuario.png">
-      <p>¡ Hola !</p>
+  const user = getCurrentUser();
+  const home = /* html */`
+    ${topBar(user)}
+    <div class="page">
+      <h1 class="sr-only">Inicio</h1>
+
+      <button type="button" class="composer-card" id="agregar">
+        <img class="avatar" id="composerAvatar" src="${safeImageSrc(user && user.photoURL)}" alt="" referrerpolicy="no-referrer">
+        <span class="composer-card__text">¿Qué quieres compartir hoy?</span>
+        <span class="composer-card__icon">${icons.image}</span>
+      </button>
+
+      <div id="feed" class="feed"></div>
     </div>
-  </section>
-  <section class="secc-publicacionFoto">
-  </section>
-  <div class="container-modal">
-    <div class="content-modal postModal">
-      <div class="tituloPublicacion">
-        <h2>Publicacion</h2>
-        <div id="btn-cerrar" class="btn-cerrarRed"><i class="uil uil-multiply"></i>
+
+    <button type="button" class="fab" id="fab" aria-label="Crear publicación">${icons.plus}</button>
+
+    <dialog class="modal" id="composerDialog" aria-labelledby="composerTitle">
+      <div class="modal__box">
+        <div class="modal__header">
+          <h2 class="modal__title" id="composerTitle">Crear publicación</h2>
+          <button type="button" class="icon-btn" id="btn-cerrar" aria-label="Cerrar">${icons.close}</button>
+        </div>
+        <div class="field">
+          <label for="descripcion" class="sr-only">¿Qué quieres compartir?</label>
+          <textarea id="descripcion" class="input" rows="5" maxlength="${MAX_POST_LENGTH}" placeholder="Cuéntanos una historia, pide ayuda o busca un hogar para un peludito…"></textarea>
+          <span class="field__hint" id="charCount" aria-hidden="true">0/${MAX_POST_LENGTH}</span>
+        </div>
+        ${imagePickerHTML('composerImage')}
+        <p class="field__error" id="msg" role="alert"></p>
+        <div class="modal__actions">
+          <button type="button" class="btn btn--primary" id="btn-publicar">Publicar</button>
         </div>
       </div>
-      <div class="descripcion">
-        <section class="post-imagen-msj">
-        <img id="imgSeleccionada"class="imgSeleccionada"src="imagenes/loginAbrazo.png" alt="Imagen seleccionada">
-        <p id='msg'></p>
-        </section>
-        <textarea id="descripcion"class="textArea"></textarea>
-      </div>
-      <section class= "botonesPost">
-      <input id="fichero" type="file">
-      <label for="fichero" class="input-fileProfile">Agregar Imagen</label>
-        <button id="btn-publicar">Publicar</button> 
-      </section>
-    </div>
-  </div>
-  <footer class="menu">
-    <nav class="menuInferior ">
-      <a href='#/home'><img src="imagenes/home.png"></a>
-      <a href='#/servicio'><img src="imagenes/donarMano.png"></a>
-      <a href='#/profile'><img src="imagenes/usuario.png"></a>
-    </nav>
-  </footer>
-  </section>
-    `;
+    </dialog>
+
+    ${bottomNav('#/home')}`;
+
   const sectionHome = document.createElement('section');
-  sectionHome.classList.add('seccionPrincipal');
+  sectionHome.classList.add('app');
   sectionHome.innerHTML = home;
-  const userInfoContainer = sectionHome.querySelector('.secc-perfilName');
-  userInfoView(userInfoContainer, '🐕 Hola 🐈 ');
   return sectionHome;
 };
+
 export const homeDom = () => {
-  const descripcionText = document.querySelector('#descripcion');
-  const buttonPost = document.querySelector('#btn-publicar');
-  const ventanaModal = document.querySelector('.container-modal');
-  const btnAgregar = document.querySelector('#agregar');
-  const btnCerrar = document.querySelector('#btn-cerrar');
-  // const fechaPost = new Date().toLocaleString();
-  const containerPosts = document.querySelector('.secc-publicacionFoto');
+  const user = getCurrentUser();
+  const dialog = document.querySelector('#composerDialog');
+  const textarea = document.querySelector('#descripcion');
+  const counter = document.querySelector('#charCount');
   const msg = document.querySelector('#msg');
-  const generatePostContent = (post) => {
-    // Fecha
+  const buttonPost = document.querySelector('#btn-publicar');
+  const feedEl = document.querySelector('#feed');
+  const picker = createImagePicker(dialog.querySelector('[data-image-picker]'), { maxSize: 1080 });
 
-    const likeActive = post.data().likes.includes(getCurrentUser().uid);
-    const userImage = post.data().photoUser !== null ? post.data().photoUser : './imagenes/usuario.png';
-    const postContent = `
-      <section class="postContainer">
-        <section class="secc-nombre">
-          <div>
-            <img src='${userImage}' referrerpolicy='no-referrer'>
-          </div>
-          <span id ="nameFecha">
-            <span >${post.data().userName !== null ? post.data().userName : 'Usuario'}</span>
-            <span id="fecha">${post.data().fechaPost}</span>
-          </span>
-        </section>
-          <p id=${post.id} class="descripcion-texto">${post.data().content}</p>
-          <span data-id=${post.id} class="spanLikeComent spanLike">
-            <button data-id ="${post.id}" class="like"> <img src='${likeActive ? './imagenes/likeRojo.png' : './imagenes/like.png'}'></button>
-            <p class="cantidad-likes"><span id= 'numeroLikes'>${post.data().likes.length}</span> Me gusta</p>
-          </span>
-      </section>
-      `; return postContent;
-  };
-
-  const queryPosts = () => {
-    getPosts()
-      .then((postsRef) => {
-        let content = '';
-        postsRef.forEach((postR) => {
-          content += generatePostContent(postR);
-          containerPosts.innerHTML = content;
-
-          const likeBtns = document.querySelectorAll('.like');
-
-          const countingLikesOfPost = async (e) => {
-            const idLikeBtn = e.currentTarget.dataset.id;
-            const postDoc = await getPost(idLikeBtn);
-            const likesOfPost = postDoc.data().likes;
-            const idUser = getCurrentUser().uid;
-
-            if (likesOfPost.includes(idUser)) {
-              const compareIdLikesUsers = likesOfPost.filter((idLikeData) => idLikeData !== idUser);
-              updatePost(idLikeBtn, { likes: compareIdLikesUsers });
-            } else {
-              updatePost(idLikeBtn, { likes: [...likesOfPost, idUser] });
-            }
-          };
-
-          likeBtns.forEach((btn) => {
-            btn.addEventListener('click', countingLikesOfPost);
-          });
-        });
-      }).catch((error) => {
-        // eslint-disable-next-line no-console
-        console.log(error);
-      });
-  };
-  // Actualizar
-  onGetPosts(queryPosts);
-
-  btnModales(btnAgregar, ventanaModal, 'flex');
-  btnModales(btnCerrar, ventanaModal, 'none');
-
-  // Para limpiar los campos cuando cerramos
-  limpiarInputs(btnCerrar, descripcionText);
-  limpiarLabels(btnCerrar, msg);
-
-  buttonPost.addEventListener('click', () => {
-    // evaluar contenido que ingresó el usuario en textarea
-    if (descripcionText.value !== '') {
-      msg.classList.remove('errorMessage');
-      msg.textContent = '';
-      // Creando los campos de savePost()cuando le demos al btn publicar
-      createPost({
-        userName: getCurrentUser().displayName,
-        content: descripcionText.value,
-        userId: getCurrentUser().uid,
-        time: serverTime,
-        fechaPost: dateTime(),
-        likes: [],
-        photoUser: getCurrentUser().photoURL,
-      })
-        .then((docRef) => {
-          // eslint-disable-next-line no-console
-          console.log('que es ', docRef);
-        })// eslint-disable-next-line no-console
-        .catch((e) => {
-          // eslint-disable-next-line no-console
-          console.log(e);
-        });
-      // Cierra la ventana modal y limpia el textArea para la proxima publicacion
-      ventanaModal.style.display = 'none';
-      descripcionText.value = '';
-    } else {
-      msg.textContent = 'Por favor, escribe un comentario';
-      msg.classList.add('errorMessage');
+  // Foto de perfil actualizada (la de Auth solo existe para cuentas de Google)
+  getUsers([user.uid]).then((users) => {
+    const me = users.get(user.uid);
+    if (me && me.photo) {
+      const src = safeImageSrc(me.photo);
+      document.querySelector('#topbarAvatar').src = src;
+      document.querySelector('#composerAvatar').src = src;
     }
+  });
+
+  const openComposer = () => {
+    msg.textContent = '';
+    openDialog(dialog);
+    textarea.focus();
+  };
+
+  document.querySelector('#agregar').addEventListener('click', openComposer);
+  document.querySelector('#fab').addEventListener('click', openComposer);
+  feedEl.addEventListener('click', (event) => {
+    if (event.target.closest('[data-open-composer]')) openComposer();
+  });
+  document.querySelector('#btn-cerrar').addEventListener('click', () => closeDialog(dialog));
+  closeOnBackdrop(dialog);
+
+  textarea.addEventListener('input', () => {
+    counter.textContent = `${textarea.value.length}/${MAX_POST_LENGTH}`;
+    msg.textContent = '';
+  });
+
+  buttonPost.addEventListener('click', async () => {
+    const content = textarea.value.trim();
+    const image = picker.get();
+    if (!content && !image) {
+      msg.textContent = 'Escribe algo o agrega una foto para publicar.';
+      return;
+    }
+
+    const post = {
+      userId: user.uid,
+      userName: user.displayName || 'Usuario',
+      content,
+      time: serverTime,
+      likes: [],
+    };
+    if (image) post.image = image;
+
+    setLoading(buttonPost, true);
+    try {
+      await createPost(post);
+      closeDialog(dialog);
+      textarea.value = '';
+      counter.textContent = `0/${MAX_POST_LENGTH}`;
+      picker.reset();
+      showToast('¡Publicado! 🐾', 'success');
+    } catch (error) {
+      msg.textContent = 'No pudimos publicar. Revisa tu conexión e inténtalo de nuevo.';
+    } finally {
+      setLoading(buttonPost, false);
+    }
+  });
+
+  // Devuelve la función de limpieza: el router la ejecuta al salir de esta pantalla
+  return mountFeed({
+    container: feedEl,
+    emptyTitle: 'Aún no hay publicaciones',
+    emptyText: 'Sé la primera persona en compartir una historia con la comunidad.',
+    emptyCta: true,
   });
 };

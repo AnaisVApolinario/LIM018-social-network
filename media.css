@@ -1,42 +1,89 @@
-@media only screen and (min-width: 600px)  {
-  .postContainer {
-    margin: 20px;
-    border-radius: 30px;
-    padding: 15px;
+/* Celulares: los diálogos se abren desde abajo */
+@media (max-width: 599px) {
+  .modal {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
-  .form{
-    width: 400px;
-    height: auto;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%,-50%);
-    position: absolute;
-    border-radius:5%;
+
+  .modal--sm {
+    width: 100%;
   }
 }
-/*Iphone SE*/
-@media only screen and (max-width: 500px)  {
-  .container{
-    height: 100vh;
+
+/* Celulares angostos: los chips de la bienvenida caben en una sola fila */
+@media (max-width: 420px) {
+  .welcome__chips {
+    gap: 6px;
   }
-  .campo-entrada{
-    height: 50px;
+
+  .welcome__chips li {
+    gap: 4px;
+    padding: 6px 10px 6px 8px;
+    font-size: 13px;
   }
-  .campo-entrada__boton{
-    height: 100px;
+
+  .welcome__chips svg {
+    width: 16px;
+    height: 16px;
   }
-  .campo-entrada input{
-    height: 100%;
+}
+
+@media (min-width: 600px) {
+  .auth__card {
+    padding: 32px 32px 36px;
   }
-  .welcome{
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+
+  .page {
+    padding-top: 24px;
   }
-  .derechaW p {
-    font-family: 'Ephesis', cursive;
-    font-size: 40px;
-    font-weight: 500;
-    color: white;
+
+  .post__text {
+    font-size: 16px;
+  }
+}
+
+/* Escritorio: bienvenida en dos columnas */
+@media (min-width: 900px) {
+  .welcome {
+    flex-direction: row;
+    gap: 72px;
+    text-align: left;
+  }
+
+.welcome__mark {
+    width: 340px;
+  }
+
+  .welcome__wordmark {
+    width: 400px;
+  }
+
+  .welcome__copy {
+    align-items: flex-start;
+    max-width: 460px;
+}
+
+  .welcome__title {  
+    max-width: none;
+    font-size: 54px;
+  }
+
+  .welcome__tagline {
+    font-size: 22px;
+  }
+  
+  .welcome__chips {
+    justify-content: flex-start;
+  }
+
+  .welcome__cta {
+    flex-direction: row;
+    width: auto;
+  }
+
+  .welcome__cta .btn {
+    min-width: 170px;
   }
 }

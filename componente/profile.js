@@ -1,222 +1,206 @@
-import { logOut, getCurrentUser } from '../firebaseconfig/auth.js';
+import { logOut, getCurrentUser, completeUserInfo } from '../firebaseconfig/auth.js';
+import { getUsers, invalidateUser, updateUserDoc } from '../firebaseconfig/post.js';
+import { icons } from '../lib/icons.js';
+import { compressImage } from '../lib/images.js';
 import {
-  onGetPosts,
-  getPost,
-  getPosts,
-  updatePost,
-  deletePost,
-} from '../firebaseconfig/post.js';
-import { btnModales } from './utils.js';
-import { userInfoView } from '../lib/index.js';
+  escapeHTML,
+  safeImageSrc,
+  showError,
+  hideError,
+  showToast,
+  setLoading,
+  openDialog,
+  closeDialog,
+  closeOnBackdrop,
+} from './utils.js';
+import { topBar, bottomNav } from './nav.js';
+import { mountFeed } from './postFeed.js';
+
+const MAX_BIO = 160;
 
 export const profileView = () => {
-  const profile = /* html */ ` 
-  <section class="perfil">
-    <header class="logo-perfil">
-    <img src="imagenes/bar.png">
-      <!--<a href =""><img src="imagenes/bar.png"></a>-->
-    </header>
-    <section class="secc-perfilName">
-    </section>
-    <section class= "editProfile">
-      <button id="btn-editar"> Editar perfil</button> 
-    </section>
-    <section class="menuIntermedio"> <!--Color brown-->
-    </section>
-    <section class="publicaciones">
-    </section>
-    <div class="container-modal">
-      <div class="content-modal editarModal">
-        <div class="tituloEditar">
-          <div id="btn-cerrar" class="btn-cerrarRed">
-            <i class="uil uil-times"></i>
-          </div>
-          <h2>Editar Perfil</h2>
-          <div class="btn-guardarVerde">
-            <i class="uil uil-check"></i>
-          </div>
+  const user = getCurrentUser();
+  const profile = /* html */ `
+    ${topBar(user)}
+    <div class="page">
+      <h1 class="sr-only">Mi perfil</h1>
+
+      <section class="profile-card" aria-label="Mi perfil">
+        <img class="avatar avatar--xl" id="profileAvatar" src="${safeImageSrc(user && user.photoURL)}" alt="Mi foto de perfil" referrerpolicy="no-referrer">
+        <p class="profile-card__name" id="profileName">${escapeHTML(user && user.displayName)}</p>
+        <p class="profile-card__email" id="profileEmail">${escapeHTML(user && user.email)}</p>
+        <p class="profile-card__bio" id="profileBio"></p>
+        <dl class="profile-stats">
+          <div><dt>Publicaciones</dt><dd id="statPosts">0</dd></div>
+          <div><dt>Me gusta recibidos</dt><dd id="statLikes">0</dd></div>
+        </dl>
+        <div class="profile-actions">
+          <button type="button" class="btn btn--primary" id="btn-editar">${icons.edit}<span>Editar perfil</span></button>
+          <button type="button" class="btn btn--outline" id="cierreSesion">${icons.logout}<span>Cerrar sesión</span></button>
         </div>
-        <section class="contenidoPerfil">
-        </section>
-        <div>
-          <button id ="cierreSesion" class="btn-sesion">Cerrar Sesion</button>
-        </div>
-      </div>
+      </section>
+
+      <h2 class="section-title">Mis publicaciones</h2>
+      <div id="feed" class="feed"></div>
     </div>
-    <footer class="menu">
-      <nav class="menuInferior ">
-        <a href='#/home'><img src="imagenes/home.png"></a>
-        <a href='#/servicio'><img src="imagenes/donarMano.png"></a>
-        <a href='#/profile'><img src="imagenes/usuario.png"></a>
-      </nav>
-    </footer>
-    </section>
-    `;
+
+    <dialog class="modal" id="editProfileDialog" aria-labelledby="editProfileTitle">
+      <form class="modal__box" id="editProfileForm" novalidate>
+        <div class="modal__header">
+          <h2 class="modal__title" id="editProfileTitle">Editar perfil</h2>
+          <button type="button" class="icon-btn" id="btn-cerrar" aria-label="Cerrar">${icons.close}</button>
+        </div>
+
+        <div class="avatar-edit">
+          <img class="avatar avatar--xl" id="editAvatarPreview" src="imagenes/usuario.png" alt="Vista previa de tu foto de perfil">
+          <input class="sr-only" type="file" id="editAvatar" accept="image/jpeg,image/png,image/webp">
+          <label for="editAvatar" class="btn btn--soft btn--sm">${icons.image}<span>Cambiar foto</span></label>
+        </div>
+        <p class="field__error" id="avatarError" role="alert"></p>
+
+        <div class="field">
+          <label for="editName">Nombre</label>
+          <input class="input" type="text" id="editName" maxlength="40" autocomplete="name" aria-describedby="alertEditName" required>
+          <span class="field__error" id="alertEditName" aria-live="polite"></span>
+        </div>
+
+        <div class="field">
+          <label for="editBio">Acerca de ti</label>
+          <textarea class="input" id="editBio" rows="3" maxlength="${MAX_BIO}" placeholder="Cuéntanos qué animales te enamoran"></textarea>
+          <span class="field__hint" id="bioCount" aria-hidden="true">0/${MAX_BIO}</span>
+        </div>
+
+        <div class="modal__actions">
+          <button type="button" class="btn btn--outline" id="btn-cancelar">Cancelar</button>
+          <button type="submit" class="btn btn--primary" id="btn-guardar-perfil">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+
+    ${bottomNav('#/profile')}`;
+
   const sectionProfile = document.createElement('section');
-  sectionProfile.classList.add('seccionPrincipal');
+  sectionProfile.classList.add('app');
   sectionProfile.innerHTML = profile;
-  const userInfoContainer = sectionProfile.querySelector('.secc-perfilName');
-  userInfoView(userInfoContainer, '🐾');
   return sectionProfile;
 };
 
 export const profileDom = () => {
-  const containerPostPerfil = document.querySelector('.publicaciones');
-  const ventanaModal = document.querySelector('.container-modal');
-  const contenidoModal = document.querySelector('.contenidoPerfil');
-  const btnEditar = document.querySelector('#btn-editar');
-  const btnCerrarSesion = document.querySelector('#cierreSesion');
-  const btnCerrar = document.querySelector('#btn-cerrar');
+  const user = getCurrentUser();
+  const uid = user.uid;
+  const dialog = document.querySelector('#editProfileDialog');
+  const form = document.querySelector('#editProfileForm');
+  const nameInput = document.querySelector('#editName');
+  const bioInput = document.querySelector('#editBio');
+  const bioCount = document.querySelector('#bioCount');
+  const alertName = document.querySelector('#alertEditName');
+  const avatarInput = document.querySelector('#editAvatar');
+  const avatarPreview = document.querySelector('#editAvatarPreview');
+  const avatarError = document.querySelector('#avatarError');
+  const saveBtn = document.querySelector('#btn-guardar-perfil');
 
-  const generateDatosUser = (post) => {
-    const userImage = post.data().photoUser !== null ? post.data().photoUser : './imagenes/usuario.png';
-    const datosUser = post.data().userId === getCurrentUser().uid ? `
-        <div class="editarP">
-          <div class="foto-perfil">
-            <img src='${userImage}' alt="Foto de perfil">
-          </div>
-          <span>
-            <input id="fichero" type="file">
-            <label for="fichero" class="input-fileProfile">Cambiar Foto</label>
-          </span>
-        </div>
-        <div class="pre-descrip nombreModal">
-          <label for="nome">Nombre</label>
-          <input type="text" id="nome" class="input" value='${post.data().userName}'>
-        </div>
-        <div class="pre-descrip">
-          <label for="descrip">Acerca de ti</label>
-          <textarea id="descrip" class="input"></textarea>
-        </div>` : '';
-    return datosUser;
+  let current = {};
+  let stopFeed = null;
+  let pendingPhoto; // undefined = sin cambios; string = foto nueva ya comprimida
+
+  const renderProfile = async () => {
+    const users = await getUsers([uid]);
+    current = users.get(uid) || {};
+    const name = current.name || user.displayName || 'Usuario';
+    const photo = safeImageSrc(current.photo || user.photoURL);
+    const bio = current.bio || '';
+
+    document.querySelector('#profileName').textContent = name;
+    document.querySelector('#profileEmail').textContent = user.email || '';
+    document.querySelector('#profileAvatar').src = photo;
+    document.querySelector('#topbarAvatar').src = photo;
+    const bioEl = document.querySelector('#profileBio');
+    bioEl.textContent = bio || 'Aún no has escrito nada sobre ti. ¡Cuéntanos qué animales te enamoran!';
+    bioEl.classList.toggle('is-empty', !bio);
   };
 
-  const generatePostUser = (post) => {
-    const likeActive = post.data().likes.includes(getCurrentUser().uid);
-    const userImage = post.data().photoUser !== null ? post.data().photoUser : './imagenes/usuario.png';
-    const postContent = post.data().userId === getCurrentUser().uid ? ` 
-      <section class="postContainer"> 
-        <section class="secc-nombre2">
-          <div class="fotoPostPerfil">
-            <img src='${userImage}'>
-          </div>
-          <section class="postHeaderPerfil">
-            <div id ="nameBtns">
-              <span>${post.data().userName}
-              </span>
-              <span class="btnEditarBorrar">
-                <span class="editPost" data-id='${post.id}'>
-                  <img  src="imagenes/editarRaya.png" alt="boton de editar">
-                </span>
-                <span class='deleteButton' data-id='${post.id}'>
-                  <img src="imagenes/eliminar.png" alt="boton de eliminar">
-                </span>
-              </span>
-            </div>
-            <span id="fecha">${post.data().fechaPost}
-            </span>
-          </section>
-        </section>
-        <p class="texto">${post.data().content}</p>
-        <span data-id=${post.id} class="spanLikeComent spanLike">
-          <button data-id ="${post.id}" class="like"> <img src='${likeActive ? './imagenes/likeRojo.png' : './imagenes/like.png'}'></button>
-          <p class="cantidad-likes"><span id= 'numeroLikes'>${post.data().likes.length}</span> Me gusta</p>
-        </span>
-        <div class="container-modal" data-id='${post.id}'>
-          <div class="content-modal postModal">
-            <div class="tituloPublicacion">
-              <h2>Publicacion</h2>
-              <div class="btn-cerrarRed"><i class="uil uil-multiply"></i>
-              </div>
-            </div>
-            <div class="descripcion">
-              <img id="imgSeleccionada"class="imgSeleccionada"src="imagenes/loginAbrazo.png" alt="Imagen seleccionada">
-              <textarea id=${post.id}  class="textArea">${post.data().content}</textarea>
-            </div>
-            <section class= "botonesPost">
-              <input id="fichero" type="file">
-              <label for="fichero" class="input-fileProfile">Agregar Imagen</label>
-              <button class="guardar" id=${`btnG-${post.id}`}>Guardar</button>
-            </section>
-          </div>
-        </div>
-      </section>` : '';
-    return postContent;
+  const openEditor = () => {
+    nameInput.value = current.name || user.displayName || '';
+    bioInput.value = current.bio || '';
+    bioCount.textContent = `${bioInput.value.length}/${MAX_BIO}`;
+    avatarPreview.src = safeImageSrc(current.photo || user.photoURL);
+    avatarError.textContent = '';
+    hideError(alertName);
+    pendingPhoto = undefined;
+    openDialog(dialog);
   };
 
-  const queryPosts = () => {
-    getPosts()
-      .then((postsRef) => {
-        let content = '';
-        postsRef.forEach((postR) => {
-          content += generatePostUser(postR);
-          containerPostPerfil.innerHTML = content;
-          contenidoModal.innerHTML = generateDatosUser(postR);
+  document.querySelector('#btn-editar').addEventListener('click', openEditor);
+  document.querySelector('#btn-cerrar').addEventListener('click', () => closeDialog(dialog));
+  document.querySelector('#btn-cancelar').addEventListener('click', () => closeDialog(dialog));
+  closeOnBackdrop(dialog);
 
-          const ventanasModalEditar = document.querySelectorAll('.container-modal');
-          ventanasModalEditar.forEach((modal) => {
-            const btnCerar = modal.querySelector('.btn-cerrarRed');
-            btnCerar.addEventListener('click', () => {
-              const otroModalsito = btnCerar.closest('.container-modal');
-              otroModalsito.style.display = 'none';
-            });
-          });
+  bioInput.addEventListener('input', () => {
+    bioCount.textContent = `${bioInput.value.length}/${MAX_BIO}`;
+  });
 
-          const btnEliminarPost = document.querySelectorAll('.deleteButton');
-          const btnEditarPost = document.querySelectorAll('.editPost');
+  // Cambiar foto de perfil (antes el botón "Cambiar Foto" no hacía nada)
+  avatarInput.addEventListener('change', async () => {
+    const file = avatarInput.files && avatarInput.files[0];
+    if (!file) return;
+    avatarError.textContent = '';
+    try {
+      pendingPhoto = await compressImage(file, { maxSize: 256, quality: 0.8 });
+      avatarPreview.src = pendingPhoto;
+    } catch (error) {
+      avatarError.textContent = error.message;
+    }
+    avatarInput.value = '';
+  });
 
-          btnEliminarPost.forEach((e) => {
-            e.addEventListener('click', () => {
-              deletePost(e.dataset.id);
-            });
-          });
+  // Antes el botón de guardar del perfil no tenía ninguna función asignada
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = nameInput.value.trim();
+    if (name.length < 2) {
+      showError(alertName, 'El nombre debe tener al menos 2 letras');
+      nameInput.focus();
+      return;
+    }
+    hideError(alertName);
 
-          const editCurrentPost = (e) => {
-            const idEditBtn = e.currentTarget.dataset.id;
-            const btnSave = document.getElementById(`btnG-${idEditBtn}`);
-            const miModalsito = document.querySelector(`.container-modal[data-id="${idEditBtn}"]`);
-            miModalsito.style.display = 'flex';
-            btnSave.addEventListener('click', () => {
-              const textPost = document.getElementById(idEditBtn).value;
-              updatePost(idEditBtn, { content: textPost });
-              miModalsito.style.display = 'none';
-            });
-          };
-          btnEditarPost.forEach((btn) => {
-            btn.addEventListener('click', editCurrentPost);
-          });
+    const update = { name, bio: bioInput.value.trim() };
+    if (pendingPhoto !== undefined) update.photo = pendingPhoto;
 
-          const likeBtns = document.querySelectorAll('.like');
+    setLoading(saveBtn, true);
+    try {
+      await updateUserDoc(uid, update);
+      await completeUserInfo({ displayName: name });
+      invalidateUser(uid);
+      await renderProfile();
+      if (stopFeed) stopFeed.refresh(); // mis publicaciones muestran el nombre/foto nuevos
+      closeDialog(dialog);
+      showToast('Perfil actualizado', 'success');
+    } catch (error) {
+      showError(alertName, 'No pudimos guardar los cambios. Inténtalo de nuevo.');
+    } finally {
+      setLoading(saveBtn, false);
+    }
+  });
 
-          const countingLikesOfPost = async (e) => {
-            const idLikeBtn = e.currentTarget.dataset.id;
-            const postDoc = await getPost(idLikeBtn);
-            const likesOfPost = postDoc.data().likes;
-            const idUser = getCurrentUser().uid;
-
-            if (likesOfPost.includes(idUser)) {
-              const compareIdLikesUsers = likesOfPost.filter((idLikeData) => idLikeData !== idUser);
-              updatePost(idLikeBtn, { likes: compareIdLikesUsers });
-            } else {
-              updatePost(idLikeBtn, { likes: [...likesOfPost, idUser] });
-            }
-          };
-
-          likeBtns.forEach((btn) => {
-            btn.addEventListener('click', countingLikesOfPost);
-          });
-        });
-      }).catch((error) => {
-        // eslint-disable-next-line no-console
-        console.log(error);
-      });
-  };
-  // Actualizar
-  onGetPosts(queryPosts);
-  btnCerrarSesion.addEventListener('click', () => {
+  document.querySelector('#cierreSesion').addEventListener('click', () => {
     sessionStorage.clear();
     logOut();
   });
-  btnModales(btnEditar, ventanaModal, 'flex');
-  btnModales(btnCerrar, ventanaModal, 'none');
+
+  renderProfile();
+
+  stopFeed = mountFeed({
+    container: document.querySelector('#feed'),
+    userId: uid,
+    emptyTitle: 'Todavía no has publicado',
+    emptyText: 'Cuando compartas algo en el inicio, aparecerá aquí.',
+    onData: (models) => {
+      document.querySelector('#statPosts').textContent = String(models.length);
+      document.querySelector('#statLikes').textContent = String(
+        models.reduce((total, model) => total + model.likes.length, 0),
+      );
+    },
+  });
+  return stopFeed;
 };
