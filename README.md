@@ -280,5 +280,6 @@ Yo como usuario quiero personalizar mi perfil con mi foto, nombre y una breve de
 
 ![ Cuidemos a los animalitos](doc/entrada.jpg)
 
-Hecho con 💚 por **Anais Valverde y Equipo** · Proyecto de Laboratoria (`LIM018`)
+Rediseñado y ampliado con nuevas funcionalidades por **Anais Valverde** ✨  
+*Basado en el proyecto grupal que desarrolle en Laboratoria (`LIM018`).*
 
